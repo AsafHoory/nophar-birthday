@@ -166,7 +166,6 @@ const CONFIG = {
       <button id="showPrize" class="btn mt-4 text-sm" style="background:#fff">הצגת הפרס שלי</button>
     </div>
     <ul id="legend" class="mt-6 inline-block space-y-1 text-sm font-medium text-start"></ul>
-    <div><button id="resetTest" class="btn mt-4 text-sm hidden" style="background:#fff">איפוס בדיקה</button></div>
   </section>
 
 </main>
@@ -249,6 +248,10 @@ document.querySelectorAll('.scratchWrap').forEach(setupCard);
 </script>
 <script src="https://www.gstatic.com/firebasejs/13.0.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore-compat.js"></script>
+<div id="testBar" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:55;background:#1B2A4A;color:#fff;padding:.6rem 1rem;text-align:center;font-weight:700">
+  מצב בדיקה פעיל, הנתונים נשמרים בנפרד
+  <button id="resetTest" class="btn text-sm" style="background:#fff;color:#1B2A4A;margin-inline-start:.75rem;padding:.3rem 1rem">איפוס בדיקה</button>
+</div>
 <div id="ov" class="fixed inset-0 hidden items-center justify-center p-6 text-center overflow-y-auto" style="z-index:60;background:linear-gradient(160deg,#FF7AA8,#F6C453)" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
   <div class="max-w-md">
     <div id="ovIcon" class="leading-none" style="font-size:7rem" aria-hidden="true"></div>
@@ -263,7 +266,7 @@ document.querySelectorAll('.scratchWrap').forEach(setupCard);
 (() => {
   const P = CONFIG.prizes, N = P.length, KEY = 'nofarWheel', DAY = 864e5;
   const $ = id => document.getElementById(id);
-  const TEST = location.hash === '#test';   // קישור עם #test בסוף משתמש במסמך בדיקה נפרד
+  const TEST = /test/i.test(location.search + location.hash);   // כתובת עם test בסוף משתמשת במסמך בדיקה נפרד
   const lsLoad = () => { try { return JSON.parse(localStorage.getItem(KEY + TEST)); } catch (e) { return null; } };
   const lsSave = o => { try { o ? localStorage.setItem(KEY + TEST, JSON.stringify(o)) : localStorage.removeItem(KEY + TEST); } catch (e) {} };
 
@@ -348,8 +351,11 @@ document.querySelectorAll('.scratchWrap').forEach(setupCard);
 
   // איפוס לבדיקות בלבד (רק בקישור עם #test)
   if (TEST) {
-    const b = $('resetTest'); b.classList.remove('hidden');
-    b.onclick = async () => { try { await ref.delete(); } catch (e) {} st = null; lsSave(null); render(); };
+    $('testBar').style.display = 'block'; document.body.style.paddingBottom = '70px';
+    $('resetTest').onclick = async () => {
+      try { await ref.delete(); } catch (e) {}
+      st = null; lsSave(null); render(); alert('הבדיקה אופסה. אפשר לסובב שוב.');
+    };
   }
 
   setInterval(render, 1000); render(); loadState();
