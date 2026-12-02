@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>נופר, מזל טוב ל-26!</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --ice:#E8F4FB; --navy:#1B2A4A; --custard:#F6C453; --caramel:#C8742B; --rose:#FF7AA8; }
+  html { scroll-behavior:smooth; }
+  body { font-family:'Heebo',sans-serif; background:var(--ice); color:var(--navy);
+    background-image: repeating-linear-gradient(115deg, transparent 0 46px, rgba(27,42,74,.05) 46px 47px),
+                      repeating-linear-gradient(75deg, transparent 0 90px, rgba(27,42,74,.04) 90px 91px); }
+  .big26 { font-size:clamp(7rem,38vw,14rem); line-height:.85; font-weight:900; color:var(--custard);
+    -webkit-text-stroke:5px var(--navy); paint-order:stroke fill; text-shadow:8px 8px 0 var(--rose); }
+  .sticker { border:3px solid var(--navy); box-shadow:6px 6px 0 var(--navy); border-radius:1.25rem; background:#fff; }
+  .btn { display:inline-block; border:3px solid var(--navy); box-shadow:4px 4px 0 var(--navy); border-radius:999px;
+    padding:.75rem 1.5rem; font-weight:800; transition:transform .15s, box-shadow .15s; }
+  .btn:active { transform:translate(3px,3px); box-shadow:1px 1px 0 var(--navy); }
+  .btn:focus-visible { outline:4px solid var(--rose); outline-offset:3px; }
+  .btn.off { opacity:.55; pointer-events:none; }
+  .scratchWrap { position:relative; width:100%; max-width:360px; aspect-ratio:4/3; margin-inline:auto; border-radius:1rem; overflow:hidden; border:3px solid var(--navy); }
+  .prize { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.5rem;
+    background:var(--custard); font-weight:900; text-align:center; padding:.75rem; line-height:1.25; }
+  .scratch { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; transition:opacity .6s; }
+  .bar { height:10px; border:2px solid var(--navy); border-radius:99px; overflow:hidden; max-width:360px; margin:.9rem auto 0; background:#fff; }
+  .bar > i { display:block; height:100%; width:0; background:var(--rose); transition:width .2s; }
+  .hit { animation:wob .6s; }
+  @keyframes wob { 30%{transform:rotate(-3deg) scale(1.04)} 60%{transform:rotate(3deg) scale(1.04)} }
+  .confetti { position:fixed; top:-2rem; font-size:1.75rem; pointer-events:none; z-index:50; animation:fall 2.2s ease-in forwards; }
+  @keyframes fall { to { transform:translateY(110vh) rotate(540deg); opacity:.8 } }
+  @media (prefers-reduced-motion:reduce){ .confetti,.hit{animation:none} html{scroll-behavior:auto} }
+  .wheelBox { position:relative; width:min(100%,320px); margin-inline:auto; }
+  #wheel { width:100%; height:auto; display:block; border-radius:50%; box-shadow:5px 5px 0 var(--navy); transition:transform 5.4s cubic-bezier(.15,.7,.1,1); }
+  .pointer { position:absolute; top:-14px; left:50%; transform:translateX(-50%); width:0; height:0; z-index:2;
+    border-left:14px solid transparent; border-right:14px solid transparent; border-top:26px solid var(--navy); }
+  .hub { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:56px; height:56px; border-radius:50%;
+    background:#fff; border:3px solid var(--navy); display:flex; align-items:center; justify-content:center; font-size:1.6rem; }
+  .tile { min-width:64px; border:3px solid var(--navy); border-radius:.9rem; background:#fff; padding:.4rem .2rem; box-shadow:3px 3px 0 var(--navy); }
+  .tile b { display:block; font-size:1.6rem; font-weight:900; font-variant-numeric:tabular-nums; }
+  .tile span { font-size:.75rem; font-weight:700; }
+  .btn:disabled { opacity:.55; pointer-events:none; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- ================= הגדרות לעריכה קלה ================= -->
+<script>
+const CONFIG = {
+  youtubeUrl: "https://youtu.be/CsVTouTJh-0?si=T3aKYd-SRWfdG51d",   // כאן נדביק את קישור היוטיוב של הברכות
+  gameUrl: "https://coldcaseparty.com/join",      // כאן נדביק את קישור המשחק
+  // קושי הגירוד: brush = עובי המברשת (קטן = קשה יותר), needed = כמה אחוז צריך לגרד (0.85 = 85%)
+  scratch: { brush: 9, needed: 0.85 },
+  // גלגל המזל: כמה ימים מחכים בין סיבובים, והפרסים (אפשר לערוך אייקון, כותרת וטקסט)
+  cooldownDays: 30,
+  // חיבור למסד הנתונים של Firebase (מפתחות ציבוריים, לא סודיים)
+  firebase: {
+    apiKey: "AIzaSyABqMPodq8MFHvZ1UeYEnCl7BI3RBCLXRE",
+    authDomain: "nophar-birthday.firebaseapp.com",
+    projectId: "nophar-birthday",
+    storageBucket: "nophar-birthday.firebasestorage.app",
+    messagingSenderId: "410637333000",
+    appId: "1:410637333000:web:6608b51bf53722d37e97bd"
+  },
+  prizes: [
+    { icon: "🍷", title: "דייט זוגי מתוכנן" },
+    { icon: "📦", title: "הפתעה מאמזון", text: "שאת בוחרת, או שאני בוחר עבורך" },
+    { icon: "📸", title: "תמונת עירום של חלק קדמי" },
+    { icon: "🍑", title: "תמונת עירום של חלק אחורי" },
+    { icon: "🎲", title: "סיכון!!!", text: "משהו שאת חייבת לארגן עבורי!!!" },
+    { icon: "🔄", title: "סיבוב נוסף לבחירתך", again: true }
+  ]
+};
+</script>
+
+<header class="px-5 pt-10 pb-8 text-center max-w-2xl mx-auto">
+  <h1 class="text-3xl font-black mb-4 break-words">יום הולדת לחמודייייייי!!!!!!!!!!!</h1>
+  <div class="big26" aria-label="עשרים ושש">26</div>
+  <p class="mt-6 text-lg font-medium leading-relaxed">
+    הגעת ליום הגדול ואני מאוד מתרגש!!<br>
+    לכבוד יום הולדתך ה-26 החלטתי ליצור לך מעין אתר יום הולדת שבו ארכז לך את כל ההפתעות שהכנתי לך<br>
+    אני אוהב אותך מאוד מאוד מאוד הכי בעולם,<br>
+    <span class="font-extrabold">שלך,<br>
+    בן זוגך האוהב,<br>
+    אסף</span>
+  </p>
+  <a href="#card1" class="btn mt-6" style="background:var(--rose)">נתחיל לגרד</a>
+</header>
+
+<main class="px-5 pb-16 max-w-2xl mx-auto space-y-10">
+
+  <section id="card1" class="sticker p-6 text-center">
+    <p class="text-lg font-medium leading-relaxed">
+      אז החלק העיקרי של יום ההולדת שלך מתחיל בזמן איכות של שנינו. זה משהו שאמרת לי הרבה זמן שאת רוצה וחשבתי שיום ההולדת שלך זה זמן נהדר לממש אותו. ולא סתם לממש אותו אלא לממש אותו ביחד איתך!<br><br>
+      אני מזמין אותך לגרד את כרטיס הגירוד ולראות מהי החוויה הראשונה שלנו להיום ❤️❤️❤️
+    </p>
+    <hr class="my-6 border-2 border-dashed border-[#1B2A4A] opacity-30">
+    <h2 class="text-2xl font-extrabold">כרטיס ראשון</h2>
+    <p class="mt-1 mb-4 font-medium">גרדי עם האצבע, בסבלנות, כמו שמחליקים על קרח דק.</p>
+    <div class="scratchWrap" data-card="1" style="aspect-ratio:1/1">
+      <div class="prize">
+        <span class="text-3xl" aria-hidden="true">🧖‍♀️🥐</span>
+        <span class="text-xl">זכית בספא וארוחת בוקר משותפת!!</span>
+        <span class="text-base font-bold leading-snug">עליך להגיע לספא אלאיה בנתניה<br>אני אהיה איתך בטלפון לאורך כל הדרך<br>ותוך כדי איתך בספא אם תרצי</span>
+      </div>
+      <canvas class="scratch" aria-label="כרטיס גירוד ראשון"></canvas>
+    </div>
+    <div class="bar"><i></i></div>
+    <p class="mt-3 text-sm font-medium opacity-80">אזהרה: הגירוד עלול לגרום לתלות רגשית בבן הזוג.</p>
+  </section>
+
+  <section id="card2" class="sticker p-6 text-center" style="background:#FFF6DC">
+    <p class="text-lg font-medium leading-relaxed mb-5">
+      ההפתעה השנייה היא מסר מהאנשים שאוהבים אותך. הוא נעשה במיוחד בשבילך בשביל שתדעי כמה שהאנשים בסביבתך מעריכים וחושבים עלייך.<br>
+      <span class="font-extrabold">אני אוהב אותך מאודדדדדד</span>
+    </p>
+    <div class="scratchWrap" data-card="2">
+      <div class="prize">
+        <span class="text-4xl" aria-hidden="true">💌🐶</span>
+        <span class="text-xl">קצת מהאנשים שאוהבים אותך</span>
+        <a id="ytBtn" class="btn text-base" style="background:var(--rose)" href="#">לצפייה בברכות</a>
+      </div>
+      <canvas class="scratch" aria-label="כרטיס גירוד שני"></canvas>
+    </div>
+    <div class="bar"><i></i></div>
+    <p id="ytNote" class="mt-3 text-sm font-medium opacity-80"></p>
+  </section>
+
+  <section id="card3" class="sticker p-6 text-center" style="background:#FFE3EC">
+    <h2 class="text-2xl font-extrabold">זמן איכות רק שלך ושלי ❤️❤️❤️</h2>
+    <p class="mt-3 mb-5 text-lg font-medium leading-relaxed">
+      במיוחד בשביל ילדת היומולדת, זמן איכות בו תוכלי להראות את יכולותייך ולהשוויץ בכישורייך. אהבהההההההההה.
+    </p>
+    <div class="scratchWrap" data-card="3">
+      <div class="prize">
+        <span class="text-3xl" aria-hidden="true">🕵️‍♀️🍮</span>
+        <span class="text-xl leading-snug">תעלומה בלשית במיוחד בשביל החוקרת!</span>
+        <a id="gameBtn" class="btn text-base" style="background:#fff" href="#">למשחק</a>
+      </div>
+      <canvas class="scratch" aria-label="כרטיס גירוד שלישי"></canvas>
+    </div>
+    <div class="bar"><i></i></div>
+    <p id="gameNote" class="mt-3 text-sm font-medium opacity-80"></p>
+  </section>
+
+  <section id="wheelSec" class="sticker p-6 text-center" style="background:#EEE6FF">
+    <h2 class="text-2xl font-extrabold">גלגל המזל 🎡</h2>
+    <p class="mt-3 mb-6 text-lg font-medium leading-relaxed">
+      המתנה הזו היא מתנה מיוחדת. עלייך לסובב את גלגל המזל ונדבר ואני אהיה חייב להעניק לך את הדבר שהגורל יחפוץ בו. תסובבי בחוכמה רבה כיוון שהפעם הבאה שתוכלי לסובב את הגלגל זה רק בעוד חודש אחד (אלא אם כן קיבלת סיבוב נוסף לבחירתך)
+    </p>
+    <div class="wheelBox">
+      <div class="pointer" aria-hidden="true"></div>
+      <canvas id="wheel" width="600" height="600" aria-label="גלגל מזל"></canvas>
+      <div class="hub" aria-hidden="true">🎁</div>
+    </div>
+    <button id="spinBtn" class="btn mt-7" style="background:var(--custard)">סובבי את הגלגל!</button>
+    <div id="cool" class="hidden mt-6">
+      <p class="font-extrabold">הסיבוב הבא בעוד</p>
+      <div class="flex justify-center gap-2 mt-2">
+        <div class="tile"><b id="cd">0</b><span>ימים</span></div>
+        <div class="tile"><b id="ch">00</b><span>שעות</span></div>
+        <div class="tile"><b id="cm">00</b><span>דקות</span></div>
+        <div class="tile"><b id="cs">00</b><span>שניות</span></div>
+      </div>
+      <button id="showPrize" class="btn mt-4 text-sm" style="background:#fff">הצגת הפרס שלי</button>
+    </div>
+    <ul id="legend" class="mt-6 inline-block space-y-1 text-sm font-medium text-start"></ul>
+    <div><button id="resetTest" class="btn mt-4 text-sm hidden" style="background:#fff">איפוס בדיקה</button></div>
+  </section>
+
+</main>
+
+<footer class="text-center pb-10 px-5 font-medium">
+  <p>נעשה באהבה בלתי נשלטת. 🐾</p>
+  <p class="text-sm opacity-70 mt-1">מוצג בחתימת בעלת הסמכות היחידה בבית.</p>
+</footer>
+
+<script>
+// ---------- קישורים ----------
+function wireLink(btnId, noteId, url, pendingText) {
+  const b = document.getElementById(btnId), n = document.getElementById(noteId);
+  if (url && url !== '#') { b.href = url; b.target = '_blank'; b.rel = 'noopener'; }
+  else { b.classList.add('off'); n.textContent = pendingText; }
+}
+wireLink('ytBtn', 'ytNote', CONFIG.youtubeUrl, 'הקישור בדרך. עוד מעט תגלי מי אוהב אותך.');
+wireLink('gameBtn', 'gameNote', CONFIG.gameUrl, 'הקישור בדרך. התעלומה עוד מתחממת.');
+
+// ---------- כרטיסי גירוד ----------
+const FOILS = {
+  1: { a:'#cfe3ef', b:'#f4fbff', c:'#a9c6d8', t:'גרדי כאן ⛸️' },
+  2: { a:'#ffc2d6', b:'#fff0f5', c:'#f59ab9', t:'גרדי כאן 🐶' },
+  3: { a:'#e9b982', b:'#fbe6c8', c:'#c8742b', t:'גרדי כאן 🍮' }
+};
+const EM = ['🐶','🍮','⛸️','🎉','✨','🥐'];
+
+function confetti() {
+  for (let i = 0; i < 28; i++) {
+    const s = document.createElement('span'); s.className = 'confetti';
+    s.textContent = EM[i % EM.length];
+    s.style.left = Math.random()*100 + 'vw'; s.style.animationDelay = Math.random()*.8 + 's';
+    document.body.appendChild(s); setTimeout(() => s.remove(), 3400);
+  }
+}
+
+function setupCard(wrap) {
+  const cv = wrap.querySelector('canvas'), bar = wrap.parentElement.querySelector('.bar > i');
+  const f = FOILS[wrap.dataset.card], ctx = cv.getContext('2d', { willReadFrequently:true });
+  let drawing = false, done = false, last = 0;
+
+  function paint() {
+    const r = wrap.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    cv.width = r.width * d; cv.height = r.height * d;
+    ctx.setTransform(d,0,0,d,0,0); ctx.globalCompositeOperation = 'source-over';
+    const g = ctx.createLinearGradient(0,0,r.width,r.height);
+    g.addColorStop(0,f.a); g.addColorStop(.5,f.b); g.addColorStop(1,f.c);
+    ctx.fillStyle = g; ctx.fillRect(0,0,r.width,r.height);
+    ctx.fillStyle = '#1B2A4A'; ctx.font = '900 22px Heebo'; ctx.textAlign = 'center';
+    ctx.fillText(f.t, r.width/2, r.height/2 + 8);
+  }
+  function cleared() {
+    const d = ctx.getImageData(0,0,cv.width,cv.height).data; let c = 0, n = 0;
+    for (let i = 3; i < d.length; i += 16) { n++; if (d[i] === 0) c++; }
+    return c / n;
+  }
+  function check() {
+    const p = cleared(), need = CONFIG.scratch.needed;
+    bar.style.width = Math.min(100, Math.round(p / need * 100)) + '%';
+    if (p >= need && !done) reveal();
+  }
+  function reveal() {
+    done = true; cv.style.opacity = 0; cv.style.pointerEvents = 'none';
+    bar.style.width = '100%'; wrap.classList.add('hit'); confetti();
+  }
+  function scratch(e) {
+    const r = cv.getBoundingClientRect();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath(); ctx.arc(e.clientX - r.left, e.clientY - r.top, CONFIG.scratch.brush, 0, 7); ctx.fill();
+    const now = Date.now(); if (now - last > 400) { last = now; check(); }
+  }
+  cv.addEventListener('pointerdown', e => { if (done) return; drawing = true; cv.setPointerCapture(e.pointerId); scratch(e); });
+  cv.addEventListener('pointermove', e => { if (drawing && !done) scratch(e); });
+  const end = () => { drawing = false; if (!done) check(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  paint();
+  window.addEventListener('resize', () => { if (!done) { paint(); bar.style.width = 0; } });
+}
+document.querySelectorAll('.scratchWrap').forEach(setupCard);
+</script>
+<script src="https://www.gstatic.com/firebasejs/13.0.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore-compat.js"></script>
+<div id="ov" class="fixed inset-0 hidden items-center justify-center p-6 text-center overflow-y-auto" style="z-index:60;background:linear-gradient(160deg,#FF7AA8,#F6C453)" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+  <div class="max-w-md">
+    <div id="ovIcon" class="leading-none" style="font-size:7rem" aria-hidden="true"></div>
+    <p class="mt-4 text-lg font-bold">הגורל החליט</p>
+    <h2 id="ovTitle" class="text-4xl font-black mt-2 break-words"></h2>
+    <p id="ovText" class="mt-3 text-xl font-bold"></p>
+    <p id="ovNote" class="mt-5 text-sm font-bold"></p>
+    <button id="ovClose" class="btn mt-6" style="background:#fff">סגירה</button>
+  </div>
+</div>
+<script>
+(() => {
+  const P = CONFIG.prizes, N = P.length, KEY = 'nofarWheel', DAY = 864e5;
+  const $ = id => document.getElementById(id);
+  const TEST = location.hash === '#test';   // קישור עם #test בסוף משתמש במסמך בדיקה נפרד
+  const lsLoad = () => { try { return JSON.parse(localStorage.getItem(KEY + TEST)); } catch (e) { return null; } };
+  const lsSave = o => { try { o ? localStorage.setItem(KEY + TEST, JSON.stringify(o)) : localStorage.removeItem(KEY + TEST); } catch (e) {} };
+
+  // חיבור ל-Firebase
+  let ref = null;
+  try { firebase.initializeApp(CONFIG.firebase); ref = firebase.firestore().collection('wheel').doc(TEST ? 'test' : 'state'); } catch (e) {}
+
+  let st = null, ready = false, rot = 0, busy = false;
+  const until = () => st ? st.at + CONFIG.cooldownDays * DAY : 0;
+
+  async function loadState() {
+    try { const d = await ref.get(); st = d.exists ? { at: d.data().at.toMillis(), i: d.data().i } : null; lsSave(st); }
+    catch (e) { st = lsLoad(); }
+    ready = true; render();
+  }
+
+  // ציור הגלגל
+  const cv = $('wheel'), ctx = cv.getContext('2d'), R = cv.width / 2, A = 2 * Math.PI / N;
+  const COL = ['#F6C453', '#FF7AA8', '#ffffff', '#9ED8F0', '#E9B982', '#C9B6F2'];
+  for (let i = 0; i < N; i++) {
+    const s = -Math.PI / 2 + i * A;
+    ctx.beginPath(); ctx.moveTo(R, R); ctx.arc(R, R, R - 6, s, s + A); ctx.closePath();
+    ctx.fillStyle = COL[i % COL.length]; ctx.fill();
+    ctx.lineWidth = 6; ctx.strokeStyle = '#1B2A4A'; ctx.stroke();
+    ctx.save(); ctx.translate(R, R); ctx.rotate(s + A / 2); ctx.translate(R * 0.64, 0); ctx.rotate(Math.PI / 2);
+    ctx.font = '88px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(P[i].icon, 0, 0); ctx.restore();
+  }
+  $('legend').innerHTML = P.map(p => `<li>${p.icon} ${p.title}</li>`).join('');
+
+  // מסך התוצאה
+  function show(i, fresh) {
+    const p = P[i], days = fresh ? CONFIG.cooldownDays : Math.max(1, Math.ceil((until() - Date.now()) / DAY));
+    $('ovIcon').textContent = p.icon; $('ovTitle').textContent = p.title;
+    $('ovText').textContent = p.text || ''; $('ovText').classList.toggle('hidden', !p.text);
+    $('ovNote').textContent = p.again ? 'קיבלת סיבוב נוסף! אפשר לסובב שוב עכשיו.' : `הסיבוב הבא יהיה אפשרי בעוד ${days} ימים.`;
+    const ov = $('ov'); ov.classList.remove('hidden'); ov.classList.add('flex');
+    document.body.style.overflow = 'hidden'; $('ovClose').focus();
+    if (fresh) confetti();
+  }
+  function hide() { const ov = $('ov'); ov.classList.add('hidden'); ov.classList.remove('flex'); document.body.style.overflow = ''; }
+  $('ovClose').onclick = hide;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+  $('showPrize').onclick = () => { if (st) show(st.i, false); };
+
+  // ספירה לאחור
+  function render() {
+    const left = until() - Date.now(), locked = left > 0;
+    $('spinBtn').classList.toggle('hidden', locked);
+    $('spinBtn').disabled = busy || !ready;
+    $('cool').classList.toggle('hidden', !locked);
+    if (locked) {
+      const t = Math.floor(left / 1000), p = n => String(n).padStart(2, '0');
+      $('cd').textContent = Math.floor(t / 86400); $('ch').textContent = p(Math.floor(t % 86400 / 3600));
+      $('cm').textContent = p(Math.floor(t % 3600 / 60)); $('cs').textContent = p(t % 60);
+    }
+  }
+
+  // סיבוב
+  $('spinBtn').onclick = async () => {
+    if (busy || !ready || Date.now() < until()) return;
+    busy = true; render();
+    const i = Math.floor(Math.random() * N), jitter = (Math.random() - .5) * 40;
+    if (!P[i].again) {
+      if (ref) {
+        try {
+          await ref.set({ at: firebase.firestore.FieldValue.serverTimestamp(), i });
+          const d = await ref.get(); st = { at: d.data().at.toMillis(), i }; lsSave(st);
+        } catch (e) {
+          busy = false; await loadState();
+          if (!(until() > Date.now())) alert('משהו השתבש בשמירה, נסי שוב בעוד רגע.');
+          return;
+        }
+      } else { st = { at: Date.now(), i }; lsSave(st); }
+    }
+    const target = -(i * 360 / N + 180 / N + jitter);
+    rot += 360 * 6 + (((target - rot) % 360) + 360) % 360;
+    cv.style.transform = `rotate(${rot}deg)`;
+    render();
+    setTimeout(() => { busy = false; render(); show(i, true); }, 5700);
+  };
+
+  // איפוס לבדיקות בלבד (רק בקישור עם #test)
+  if (TEST) {
+    const b = $('resetTest'); b.classList.remove('hidden');
+    b.onclick = async () => { try { await ref.delete(); } catch (e) {} st = null; lsSave(null); render(); };
+  }
+
+  setInterval(render, 1000); render(); loadState();
+})();
+</script>
+</body>
+</html>
