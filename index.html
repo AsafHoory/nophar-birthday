@@ -202,6 +202,7 @@ function confetti() {
   }
 }
 
+const CARD_HOOK = { onOpen: () => {} };
 function setupCard(wrap) {
   const cv = wrap.querySelector('canvas'), bar = wrap.parentElement.querySelector('.bar > i');
   const f = FOILS[wrap.dataset.card], ctx = cv.getContext('2d', { willReadFrequently:true });
@@ -230,7 +231,9 @@ function setupCard(wrap) {
   function reveal() {
     done = true; cv.style.opacity = 0; cv.style.pointerEvents = 'none';
     bar.style.width = '100%'; wrap.classList.add('hit'); confetti();
+    CARD_HOOK.onOpen(wrap.dataset.card);
   }
+  wrap.openSilently = () => { done = true; cv.style.display = 'none'; bar.style.width = '100%'; };
   function scratch(e) {
     const r = cv.getBoundingClientRect();
     ctx.globalCompositeOperation = 'destination-out';
@@ -276,6 +279,20 @@ document.querySelectorAll('.scratchWrap').forEach(setupCard);
 
   let st = null, ready = false, rot = 0, busy = false;
   const until = () => st ? st.at + CONFIG.cooldownDays * DAY : 0;
+
+  // כרטיסי גירוד: שמירת כרטיסים שנחשפו (נשארים פתוחים בכל מכשיר)
+  let cardRef = null;
+  try { cardRef = firebase.firestore().collection('cards').doc(TEST ? 'test' : 'state'); } catch (e) {}
+  const CK = 'nofarCards' + TEST;
+  const cardsLocal = () => { try { return JSON.parse(localStorage.getItem(CK)) || {}; } catch (e) { return {}; } };
+  const cardsStore = o => { try { localStorage.setItem(CK, JSON.stringify(o)); } catch (e) {} };
+  const applyCards = o => document.querySelectorAll('.scratchWrap').forEach(w => { if (o['c' + w.dataset.card] && w.openSilently) w.openSilently(); });
+  CARD_HOOK.onOpen = n => {
+    const o = cardsLocal(); o['c' + n] = true; cardsStore(o);
+    if (cardRef) cardRef.set({ ['c' + n]: true }, { merge: true }).catch(() => {});
+  };
+  applyCards(cardsLocal());
+  if (cardRef) cardRef.get().then(d => { if (d.exists) { applyCards(d.data()); cardsStore(d.data()); } }).catch(() => {});
 
   async function loadState() {
     try { const d = await ref.get(); st = d.exists ? { at: d.data().at.toMillis(), i: d.data().i } : null; lsSave(st); }
@@ -354,7 +371,9 @@ document.querySelectorAll('.scratchWrap').forEach(setupCard);
     $('testBar').style.display = 'block'; document.body.style.paddingBottom = '70px';
     $('resetTest').onclick = async () => {
       try { await ref.delete(); } catch (e) {}
-      st = null; lsSave(null); render(); alert('הבדיקה אופסה. אפשר לסובב שוב.');
+      try { await cardRef.delete(); } catch (e) {}
+      try { localStorage.removeItem(CK); } catch (e) {}
+      st = null; lsSave(null); alert('הבדיקה אופסה.'); location.reload();
     };
   }
 
